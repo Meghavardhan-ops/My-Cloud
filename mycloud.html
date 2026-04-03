@@ -1,0 +1,1645 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MyCloud</title>
+
+<!-- Firebase SDK -->
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-storage-compat.js"></script>
+
+<!-- Google API -->
+<script src="https://apis.google.com/js/api.js"></script>
+<script src="https://accounts.google.com/gsi/client"></script>
+
+<style>
+  /* ── RESET & BASE ── */
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg:       #ffffff;
+    --bg2:      #f7f7f5;
+    --bg3:      #f0efeb;
+    --text:     #1a1a18;
+    --text2:    #5a5a55;
+    --text3:    #9a9a94;
+    --border:   rgba(0,0,0,0.10);
+    --border2:  rgba(0,0,0,0.18);
+    --accent:   #378ADD;
+    --accent-bg:#E6F1FB;
+    --accent-t: #0C447C;
+    --success:  #3B6D11;
+    --danger:   #A32D2D;
+    --sidebar:  220px;
+    --radius:   10px;
+    --shadow:   0 2px 12px rgba(0,0,0,0.08);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg:      #1c1c1a;
+      --bg2:     #252523;
+      --bg3:     #2e2e2b;
+      --text:    #e8e8e0;
+      --text2:   #a8a8a0;
+      --text3:   #686860;
+      --border:  rgba(255,255,255,0.10);
+      --border2: rgba(255,255,255,0.18);
+      --accent-bg:#0C447C;
+      --accent-t: #85B7EB;
+    }
+  }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: var(--bg3); color: var(--text); font-size: 14px; line-height: 1.5; }
+  input, textarea, select, button { font-family: inherit; font-size: 14px; }
+
+  /* ── LAYOUT ── */
+  #app { display: flex; height: 100vh; overflow: hidden; }
+
+  /* ── SIDEBAR ── */
+  #sidebar {
+    width: var(--sidebar); background: var(--bg2); border-right: 0.5px solid var(--border);
+    display: flex; flex-direction: column; flex-shrink: 0; overflow: hidden;
+  }
+  #brand {
+    padding: 18px 16px 14px; display: flex; align-items: center; gap: 10px;
+    border-bottom: 0.5px solid var(--border);
+  }
+  .brand-logo {
+    width: 34px; height: 34px; border-radius: 9px; background: var(--accent);
+    display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+  }
+  .brand-logo svg { width: 18px; height: 18px; }
+  .brand-name { font-size: 15px; font-weight: 600; color: var(--text); }
+  .brand-sub  { font-size: 11px; color: var(--text3); margin-top: 1px; }
+
+  #nav { flex: 1; padding: 8px 0; overflow-y: auto; }
+  .nav-group { padding: 10px 14px 2px; font-size: 10px; font-weight: 600; color: var(--text3); text-transform: uppercase; letter-spacing: 0.07em; }
+  .nav-item {
+    display: flex; align-items: center; gap: 9px; padding: 8px 14px;
+    cursor: pointer; font-size: 13.5px; color: var(--text2);
+    transition: background 0.1s; position: relative; user-select: none;
+  }
+  .nav-item:hover { background: var(--bg3); color: var(--text); }
+  .nav-item.active { color: var(--accent); font-weight: 500; background: var(--accent-bg); }
+  .nav-item.active::before {
+    content: ''; position: absolute; left: 0; top: 5px; bottom: 5px;
+    width: 3px; background: var(--accent); border-radius: 0 2px 2px 0;
+  }
+  .nav-icon { width: 17px; height: 17px; flex-shrink: 0; }
+  .nav-badge {
+    margin-left: auto; background: var(--accent); color: #fff;
+    font-size: 10px; font-weight: 600; padding: 1px 6px; border-radius: 10px;
+  }
+
+  #sidebar-footer { padding: 14px 16px; border-top: 0.5px solid var(--border); }
+  .user-row { display: flex; align-items: center; gap: 9px; margin-bottom: 10px; }
+  .user-av {
+    width: 32px; height: 32px; border-radius: 50%; object-fit: cover;
+    background: var(--accent-bg); display: flex; align-items: center;
+    justify-content: center; font-size: 12px; font-weight: 600; color: var(--accent-t);
+    flex-shrink: 0;
+  }
+  .user-name { font-size: 12px; font-weight: 500; color: var(--text); }
+  .user-email { font-size: 10px; color: var(--text3); }
+  .storage-label { display: flex; justify-content: space-between; font-size: 10px; color: var(--text3); margin-bottom: 4px; }
+  .storage-bar { height: 3px; background: var(--border); border-radius: 2px; }
+  .storage-fill { height: 3px; background: var(--accent); border-radius: 2px; transition: width 0.4s; }
+
+  /* ── MAIN ── */
+  #main { flex: 1; display: flex; flex-direction: column; overflow: hidden; background: var(--bg); }
+  #topbar {
+    height: 54px; border-bottom: 0.5px solid var(--border);
+    display: flex; align-items: center; padding: 0 22px; gap: 10px; flex-shrink: 0;
+    background: var(--bg);
+  }
+  #topbar h2 { font-size: 16px; font-weight: 600; flex: 1; color: var(--text); }
+  .btn {
+    padding: 7px 15px; border-radius: var(--radius); font-size: 13px; cursor: pointer;
+    border: 0.5px solid var(--border2); background: var(--bg);
+    color: var(--text); display: inline-flex; align-items: center; gap: 6px;
+    transition: background 0.15s; white-space: nowrap;
+  }
+  .btn:hover { background: var(--bg2); }
+  .btn-primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .btn-primary:hover { background: #185FA5; }
+  .btn-sm { padding: 4px 10px; font-size: 12px; }
+  .btn-danger { background: #FCEBEB; color: var(--danger); border-color: #F09595; }
+
+  #content { flex: 1; overflow-y: auto; padding: 22px; }
+  .section { display: none; }
+  .section.active { display: block; }
+
+  /* ── AUTH SCREEN ── */
+  #auth-screen {
+    position: fixed; inset: 0; background: var(--bg3);
+    display: flex; align-items: center; justify-content: center; z-index: 1000;
+  }
+  .auth-card {
+    background: var(--bg); border-radius: 18px; padding: 48px 40px;
+    border: 0.5px solid var(--border); text-align: center; max-width: 380px; width: 90%;
+    box-shadow: var(--shadow);
+  }
+  .auth-logo {
+    width: 64px; height: 64px; border-radius: 18px; background: var(--accent);
+    display: flex; align-items: center; justify-content: center; margin: 0 auto 20px;
+  }
+  .auth-logo svg { width: 34px; height: 34px; }
+  .auth-card h1 { font-size: 24px; font-weight: 700; margin-bottom: 6px; }
+  .auth-card p  { font-size: 14px; color: var(--text2); margin-bottom: 28px; line-height: 1.6; }
+  .auth-features { display: flex; flex-direction: column; gap: 8px; margin-bottom: 28px; text-align: left; }
+  .auth-feature { display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--text2); }
+  .auth-feature-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); flex-shrink: 0; }
+  .google-btn {
+    width: 100%; padding: 13px; border-radius: var(--radius); border: 0.5px solid var(--border2);
+    background: var(--bg); cursor: pointer; font-size: 14px; font-weight: 500;
+    display: flex; align-items: center; justify-content: center; gap: 10px;
+    color: var(--text); transition: background 0.15s;
+  }
+  .google-btn:hover { background: var(--bg2); }
+  .google-btn img { width: 20px; height: 20px; }
+  .setup-note { font-size: 11px; color: var(--text3); margin-top: 14px; line-height: 1.6; }
+
+  /* ── CONFIG PANEL ── */
+  #config-screen {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.5);
+    display: none; align-items: center; justify-content: center; z-index: 999;
+  }
+  #config-screen.open { display: flex; }
+  .config-card {
+    background: var(--bg); border-radius: 16px; padding: 32px;
+    max-width: 520px; width: 95%; border: 0.5px solid var(--border);
+    box-shadow: var(--shadow); max-height: 90vh; overflow-y: auto;
+  }
+  .config-card h2 { font-size: 18px; font-weight: 600; margin-bottom: 6px; }
+  .config-card > p { font-size: 13px; color: var(--text2); margin-bottom: 22px; }
+  .config-section { margin-bottom: 24px; }
+  .config-section h3 { font-size: 13px; font-weight: 600; margin-bottom: 12px; color: var(--text); display: flex; align-items: center; gap: 8px; }
+  .config-dot { width: 8px; height: 8px; border-radius: 50%; }
+  .config-field { margin-bottom: 10px; }
+  .config-field label { display: block; font-size: 12px; font-weight: 500; color: var(--text2); margin-bottom: 4px; }
+  .config-field input {
+    width: 100%; padding: 8px 11px; border-radius: 8px;
+    border: 0.5px solid var(--border2); background: var(--bg2);
+    color: var(--text); font-size: 13px; outline: none;
+  }
+  .config-field input:focus { border-color: var(--accent); }
+  .config-links { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+  .config-link { font-size: 12px; color: var(--accent); text-decoration: none; }
+  .config-link:hover { text-decoration: underline; }
+  .config-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 10px; }
+
+  /* ── FILES ── */
+  .toolbar { display: flex; gap: 8px; margin-bottom: 18px; align-items: center; flex-wrap: wrap; }
+  .breadcrumb { font-size: 13px; color: var(--text2); flex: 1; }
+  .breadcrumb span { color: var(--text); font-weight: 500; }
+  .file-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 12px; }
+  .file-item {
+    border: 0.5px solid var(--border); border-radius: var(--radius);
+    padding: 16px 12px 12px; text-align: center; cursor: pointer;
+    transition: border-color 0.15s, background 0.15s; background: var(--bg);
+    position: relative;
+  }
+  .file-item:hover { border-color: var(--accent); background: var(--accent-bg); }
+  .file-icon { font-size: 32px; margin-bottom: 8px; display: block; }
+  .file-name { font-size: 12px; color: var(--text); word-break: break-word; line-height: 1.3; font-weight: 500; }
+  .file-meta { font-size: 10px; color: var(--text3); margin-top: 3px; }
+  .file-actions {
+    position: absolute; top: 6px; right: 6px; display: none; gap: 3px;
+  }
+  .file-item:hover .file-actions { display: flex; }
+  .file-act-btn {
+    width: 22px; height: 22px; border-radius: 5px; border: 0.5px solid var(--border2);
+    background: var(--bg); cursor: pointer; display: flex; align-items: center; justify-content: center;
+    font-size: 11px;
+  }
+  .file-act-btn:hover { background: var(--bg3); }
+  .gdrive-badge {
+    display: inline-flex; align-items: center; gap: 4px;
+    font-size: 10px; color: var(--text3); padding: 3px 7px;
+    border-radius: 8px; border: 0.5px solid var(--border); background: var(--bg2);
+  }
+
+  /* ── PHOTOS ── */
+  .photo-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; }
+  .photo-item {
+    aspect-ratio: 1; border-radius: var(--radius); overflow: hidden;
+    background: var(--bg2); cursor: pointer; position: relative;
+    border: 0.5px solid var(--border);
+  }
+  .photo-item img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .photo-item .photo-placeholder { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; font-size: 42px; }
+  .photo-item:hover::after {
+    content: ''; position: absolute; inset: 0; background: rgba(0,0,0,0.25);
+    border-radius: var(--radius);
+  }
+  .upload-zone {
+    border: 2px dashed var(--border2); border-radius: var(--radius);
+    padding: 32px; text-align: center; cursor: pointer; margin-bottom: 18px;
+    transition: border-color 0.15s; color: var(--text2);
+  }
+  .upload-zone:hover, .upload-zone.drag { border-color: var(--accent); color: var(--accent); background: var(--accent-bg); }
+  .upload-zone .uz-icon { font-size: 28px; margin-bottom: 8px; }
+
+  /* ── CONTACTS ── */
+  .contacts-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 14px; }
+  .contact-card {
+    border: 0.5px solid var(--border); border-radius: 12px;
+    padding: 18px; background: var(--bg); display: flex; flex-direction: column; gap: 10px;
+  }
+  .contact-card:hover { border-color: var(--border2); }
+  .contact-top { display: flex; align-items: center; gap: 11px; }
+  .contact-av {
+    width: 46px; height: 46px; border-radius: 50%; flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 17px; font-weight: 600;
+  }
+  .contact-name { font-size: 14px; font-weight: 600; color: var(--text); }
+  .contact-role { font-size: 12px; color: var(--text2); }
+  .contact-detail { font-size: 11px; color: var(--text3); display: flex; align-items: center; gap: 5px; }
+
+  /* ── NOTES ── */
+  .notes-layout { display: grid; grid-template-columns: 210px 1fr; gap: 0; height: calc(100vh - 140px); min-height: 400px; }
+  .notes-sidebar { border-right: 0.5px solid var(--border); padding-right: 0; overflow-y: auto; }
+  .notes-sidebar-head { padding: 0 0 12px; }
+  .note-item {
+    padding: 10px 12px; border-radius: 8px; cursor: pointer;
+    border: 0.5px solid transparent; margin-bottom: 2px;
+  }
+  .note-item:hover { background: var(--bg2); }
+  .note-item.active { background: var(--accent-bg); border-color: rgba(55,138,221,0.3); }
+  .note-item-title { font-size: 13px; font-weight: 500; color: var(--text); }
+  .note-item-date  { font-size: 10px; color: var(--text3); margin-top: 2px; }
+  .note-item-prev  { font-size: 11px; color: var(--text2); margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .note-editor { padding-left: 20px; display: flex; flex-direction: column; gap: 12px; overflow-y: auto; }
+  .note-title-inp {
+    font-size: 20px; font-weight: 600; border: none; outline: none;
+    background: transparent; color: var(--text); width: 100%;
+    border-bottom: 0.5px solid var(--border); padding-bottom: 10px;
+  }
+  .note-body-inp {
+    flex: 1; border: none; outline: none; resize: none;
+    background: transparent; color: var(--text); font-size: 14px;
+    line-height: 1.8; min-height: 340px;
+  }
+  .note-status { font-size: 11px; color: var(--text3); }
+
+  /* ── MONEY ── */
+  .money-summary { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 22px; }
+  .money-card { background: var(--bg2); border-radius: var(--radius); padding: 16px; text-align: center; border: 0.5px solid var(--border); }
+  .money-label  { font-size: 12px; color: var(--text2); margin-bottom: 5px; }
+  .money-amount { font-size: 22px; font-weight: 700; }
+  .c-income  { color: #3B6D11; }
+  .c-expense { color: #A32D2D; }
+  .c-balance { color: var(--accent); }
+  .add-tx-form { display: flex; gap: 8px; margin-bottom: 18px; flex-wrap: wrap; }
+  .add-tx-form input, .add-tx-form select {
+    padding: 8px 11px; border-radius: 8px; border: 0.5px solid var(--border2);
+    background: var(--bg2); color: var(--text); outline: none; flex: 1; min-width: 100px;
+  }
+  .add-tx-form input:focus, .add-tx-form select:focus { border-color: var(--accent); }
+  .tx-list { display: flex; flex-direction: column; gap: 6px; }
+  .tx-item {
+    display: flex; align-items: center; gap: 11px; padding: 11px 14px;
+    border: 0.5px solid var(--border); border-radius: var(--radius); background: var(--bg);
+  }
+  .tx-dot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
+  .tx-info { flex: 1; }
+  .tx-desc { font-size: 13px; font-weight: 500; color: var(--text); }
+  .tx-cat  { font-size: 11px; color: var(--text3); }
+  .tx-date { font-size: 11px; color: var(--text3); }
+  .tx-amt  { font-size: 14px; font-weight: 700; }
+
+  /* ── GOALS ── */
+  .goals-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px; }
+  .goal-card { border: 0.5px solid var(--border); border-radius: 12px; padding: 18px; background: var(--bg); }
+  .goal-header { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+  .goal-emoji { font-size: 26px; }
+  .goal-title  { font-size: 15px; font-weight: 600; color: var(--text); }
+  .goal-sub    { font-size: 12px; color: var(--text2); }
+  .goal-pct    { margin-left: auto; font-size: 15px; font-weight: 700; }
+  .prog-bar  { height: 6px; background: var(--bg3); border-radius: 3px; overflow: hidden; }
+  .prog-fill { height: 6px; border-radius: 3px; transition: width 0.4s; }
+  .goal-footer { display: flex; justify-content: space-between; margin-top: 8px; font-size: 11px; color: var(--text3); }
+  .goal-update { display: flex; gap: 6px; margin-top: 10px; }
+  .goal-update input {
+    flex: 1; padding: 5px 8px; border-radius: 7px;
+    border: 0.5px solid var(--border2); background: var(--bg2); color: var(--text); outline: none;
+  }
+
+  /* ── CHAT ── */
+  #sec-chat { height: calc(100vh - 140px); min-height: 400px; }
+  .chat-layout { display: flex; height: 100%; gap: 0; }
+  .chat-contacts-panel { width: 190px; flex-shrink: 0; border-right: 0.5px solid var(--border); overflow-y: auto; }
+  .chat-contact {
+    display: flex; align-items: center; gap: 10px; padding: 12px 14px;
+    cursor: pointer; border-bottom: 0.5px solid var(--border); transition: background 0.1s;
+  }
+  .chat-contact:hover { background: var(--bg2); }
+  .chat-contact.active { background: var(--accent-bg); }
+  .chat-av {
+    width: 38px; height: 38px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 14px; font-weight: 600; flex-shrink: 0;
+  }
+  .chat-cname { font-size: 13px; font-weight: 500; color: var(--text); }
+  .chat-clast { font-size: 11px; color: var(--text3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 110px; }
+  .chat-online { width: 8px; height: 8px; border-radius: 50%; background: #3B6D11; margin-left: auto; flex-shrink: 0; }
+  .chat-main { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+  .chat-header { padding: 12px 18px; border-bottom: 0.5px solid var(--border); display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
+  .chat-messages { flex: 1; overflow-y: auto; padding: 16px 18px; display: flex; flex-direction: column; gap: 10px; }
+  .msg { display: flex; flex-direction: column; max-width: 68%; }
+  .msg.me   { align-self: flex-end;   align-items: flex-end; }
+  .msg.them { align-self: flex-start; align-items: flex-start; }
+  .msg-bubble {
+    padding: 9px 13px; border-radius: 16px; font-size: 13.5px; line-height: 1.5;
+    color: var(--text);
+  }
+  .msg.me   .msg-bubble { background: var(--accent); color: #fff; border-radius: 16px 16px 4px 16px; }
+  .msg.them .msg-bubble { background: var(--bg2); border: 0.5px solid var(--border); border-radius: 16px 16px 16px 4px; }
+  .msg-time { font-size: 10px; color: var(--text3); margin-top: 3px; padding: 0 4px; }
+  .chat-bar { padding: 12px 18px; border-top: 0.5px solid var(--border); display: flex; gap: 8px; align-items: center; flex-shrink: 0; }
+  .chat-inp {
+    flex: 1; padding: 9px 14px; border-radius: 22px; font-size: 13px;
+    border: 0.5px solid var(--border2); outline: none;
+    background: var(--bg2); color: var(--text);
+  }
+  .chat-inp:focus { border-color: var(--accent); }
+  .chat-send {
+    width: 36px; height: 36px; border-radius: 50%; background: var(--accent);
+    border: none; cursor: pointer; display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0; transition: background 0.15s;
+  }
+  .chat-send:hover { background: #185FA5; }
+  .chat-empty { display: flex; align-items: center; justify-content: center; height: 100%; color: var(--text3); font-size: 14px; }
+
+  /* ── MODAL ── */
+  .modal-overlay {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.4);
+    display: none; align-items: center; justify-content: center; z-index: 800;
+  }
+  .modal-overlay.open { display: flex; }
+  .modal {
+    background: var(--bg); border-radius: 14px; padding: 26px 28px;
+    min-width: 320px; max-width: 480px; width: 95%;
+    border: 0.5px solid var(--border2); box-shadow: var(--shadow);
+    max-height: 90vh; overflow-y: auto;
+  }
+  .modal h3 { font-size: 16px; font-weight: 600; margin-bottom: 18px; }
+  .modal-field { margin-bottom: 12px; }
+  .modal-field label { display: block; font-size: 12px; font-weight: 500; color: var(--text2); margin-bottom: 4px; }
+  .modal-field input, .modal-field select, .modal-field textarea {
+    width: 100%; padding: 8px 11px; border-radius: 8px;
+    border: 0.5px solid var(--border2); background: var(--bg2);
+    color: var(--text); outline: none;
+  }
+  .modal-field input:focus, .modal-field textarea:focus { border-color: var(--accent); }
+  .modal-field textarea { min-height: 90px; resize: vertical; }
+  .modal-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 16px; }
+
+  /* ── TOAST ── */
+  #toast {
+    position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%);
+    background: var(--text); color: var(--bg); padding: 10px 20px;
+    border-radius: 22px; font-size: 13px; z-index: 2000;
+    opacity: 0; transition: opacity 0.3s; pointer-events: none; white-space: nowrap;
+  }
+  #toast.show { opacity: 1; }
+
+  /* ── LOADING ── */
+  .spinner {
+    width: 20px; height: 20px; border: 2px solid var(--border);
+    border-top-color: var(--accent); border-radius: 50%;
+    animation: spin 0.7s linear infinite; display: inline-block;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .loading-row { display: flex; align-items: center; gap: 10px; color: var(--text2); font-size: 13px; }
+
+  /* ── EMPTY STATE ── */
+  .empty-state { text-align: center; padding: 60px 20px; color: var(--text3); }
+  .empty-state .es-icon { font-size: 48px; margin-bottom: 12px; }
+  .empty-state h3 { font-size: 16px; font-weight: 500; color: var(--text2); margin-bottom: 6px; }
+  .empty-state p { font-size: 13px; }
+
+  /* ── RESPONSIVE ── */
+  @media (max-width: 600px) {
+    #sidebar { width: 60px; }
+    .brand-name, .brand-sub, .nav-item span, .nav-group, #sidebar-footer .user-name,
+    #sidebar-footer .user-email, #sidebar-footer .storage-label { display: none; }
+    .nav-item { padding: 10px; justify-content: center; }
+    .nav-item.active::before { display: none; }
+    .money-summary { grid-template-columns: 1fr; }
+    .notes-layout { grid-template-columns: 1fr; }
+    .notes-sidebar { display: none; }
+    .chat-contacts-panel { width: 60px; }
+    .chat-cname, .chat-clast { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<!-- AUTH SCREEN -->
+<div id="auth-screen">
+  <div class="auth-card">
+    <div class="auth-logo">
+      <svg viewBox="0 0 34 34" fill="none" stroke="white" stroke-width="2" stroke-linecap="round">
+        <circle cx="17" cy="17" r="12"/>
+        <path d="M17 10v7l5 3"/>
+        <path d="M8 17h18M17 8v18"/>
+      </svg>
+    </div>
+    <h1>MyCloud</h1>
+    <p>Your personal cloud — files, photos, contacts, notes, money & goals, all in one place.</p>
+    <div class="auth-features">
+      <div class="auth-feature"><div class="auth-feature-dot"></div>Files stored in your Google Drive</div>
+      <div class="auth-feature"><div class="auth-feature-dot"></div>Notes, contacts & chat via Firebase</div>
+      <div class="auth-feature"><div class="auth-feature-dot"></div>Photos via Cloudinary (25 GB free)</div>
+      <div class="auth-feature"><div class="auth-feature-dot"></div>~41 GB total — completely free</div>
+    </div>
+    <button class="google-btn" id="google-signin-btn" onclick="signInWithGoogle()">
+      <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" alt="Google">
+      Continue with Google
+    </button>
+    <button class="btn" style="width:100%;margin-top:10px;justify-content:center;" onclick="openConfig()">
+      ⚙️ Setup API keys first
+    </button>
+    <p class="setup-note">You need to configure Firebase &amp; Google API keys before signing in.<br>Click "Setup API keys first" to get started.</p>
+  </div>
+</div>
+
+<!-- CONFIG SCREEN -->
+<div id="config-screen">
+  <div class="config-card">
+    <h2>⚙️ API Configuration</h2>
+    <p>Enter your API keys to connect MyCloud to real storage. All keys are saved in your browser only.</p>
+
+    <div class="config-section">
+      <h3><span class="config-dot" style="background:#F4A400;display:inline-block"></span> Firebase (database + auth + chat)</h3>
+      <div class="config-field"><label>API Key</label><input id="cfg-fb-apikey" placeholder="AIzaSy..."></div>
+      <div class="config-field"><label>Auth Domain</label><input id="cfg-fb-authdomain" placeholder="yourapp.firebaseapp.com"></div>
+      <div class="config-field"><label>Project ID</label><input id="cfg-fb-projectid" placeholder="your-project-id"></div>
+      <div class="config-field"><label>Storage Bucket</label><input id="cfg-fb-bucket" placeholder="yourapp.appspot.com"></div>
+      <div class="config-field"><label>App ID</label><input id="cfg-fb-appid" placeholder="1:123:web:abc..."></div>
+      <div class="config-links">
+        <a class="config-link" href="https://console.firebase.google.com" target="_blank">→ Firebase Console</a>
+        <a class="config-link" href="https://firebase.google.com/docs/web/setup" target="_blank">→ Setup guide</a>
+      </div>
+    </div>
+
+    <div class="config-section">
+      <h3><span class="config-dot" style="background:#4285F4;display:inline-block"></span> Google Drive API</h3>
+      <div class="config-field"><label>Client ID</label><input id="cfg-gd-clientid" placeholder="123456789.apps.googleusercontent.com"></div>
+      <div class="config-field"><label>API Key</label><input id="cfg-gd-apikey" placeholder="AIzaSy..."></div>
+      <div class="config-links">
+        <a class="config-link" href="https://console.cloud.google.com/apis/credentials" target="_blank">→ Google Cloud Console</a>
+        <a class="config-link" href="https://developers.google.com/drive/api/quickstart/js" target="_blank">→ Drive API guide</a>
+      </div>
+    </div>
+
+    <div class="config-section">
+      <h3><span class="config-dot" style="background:#3448C5;display:inline-block"></span> Cloudinary (photos)</h3>
+      <div class="config-field"><label>Cloud Name</label><input id="cfg-cl-name" placeholder="your-cloud-name"></div>
+      <div class="config-field"><label>Upload Preset (unsigned)</label><input id="cfg-cl-preset" placeholder="ml_default"></div>
+      <div class="config-links">
+        <a class="config-link" href="https://cloudinary.com/console" target="_blank">→ Cloudinary Console</a>
+      </div>
+    </div>
+
+    <div class="config-actions">
+      <button class="btn" onclick="closeConfig()">Cancel</button>
+      <button class="btn btn-primary" onclick="saveConfig()">Save & Connect</button>
+    </div>
+  </div>
+</div>
+
+<!-- MAIN APP -->
+<div id="app" style="display:none">
+  <div id="sidebar">
+    <div id="brand">
+      <div class="brand-logo">
+        <svg viewBox="0 0 34 34" fill="none" stroke="white" stroke-width="2" stroke-linecap="round">
+          <circle cx="17" cy="17" r="12"/>
+          <path d="M13 17h8M17 13v8"/>
+        </svg>
+      </div>
+      <div>
+        <div class="brand-name">MyCloud</div>
+        <div class="brand-sub">Personal Cloud</div>
+      </div>
+    </div>
+
+    <div id="nav">
+      <div class="nav-group">Storage</div>
+      <div class="nav-item active" onclick="switchTab('files',this)">
+        <svg class="nav-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 5a2 2 0 012-2h4l2 2h6a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2V5z"/></svg>
+        <span>Files & Folders</span>
+      </div>
+      <div class="nav-item" onclick="switchTab('photos',this)">
+        <svg class="nav-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="4" width="16" height="13" rx="2"/><circle cx="7.5" cy="9.5" r="1.5"/><path d="M2 13l4-3 3 3 3-4 6 5"/></svg>
+        <span>Photos</span>
+      </div>
+      <div class="nav-group">Personal</div>
+      <div class="nav-item" onclick="switchTab('contacts',this)">
+        <svg class="nav-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="8" cy="7" r="3"/><path d="M2 17c0-3 2.7-5 6-5s6 2 6 5"/><circle cx="15" cy="7" r="2"/><path d="M17 14c1.5.5 2 1.5 2 3"/></svg>
+        <span>Contacts</span>
+      </div>
+      <div class="nav-item" onclick="switchTab('notes',this)">
+        <svg class="nav-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 4h12v9l-3 3H4V4z"/><path d="M8 8h4M8 11h3"/></svg>
+        <span>Notes</span>
+      </div>
+      <div class="nav-group">Finance</div>
+      <div class="nav-item" onclick="switchTab('money',this)">
+        <svg class="nav-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="5" width="16" height="11" rx="2"/><circle cx="10" cy="10.5" r="2"/><path d="M5.5 10.5h1M13.5 10.5h1"/></svg>
+        <span>Money Tracker</span>
+      </div>
+      <div class="nav-item" onclick="switchTab('goals',this)">
+        <svg class="nav-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="10" cy="10" r="7"/><circle cx="10" cy="10" r="3"/><path d="M10 3V1M10 19v-2M3 10H1M19 10h-2"/></svg>
+        <span>Goals</span>
+      </div>
+      <div class="nav-group">Social</div>
+      <div class="nav-item" onclick="switchTab('chat',this)">
+        <svg class="nav-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 4h14a1 1 0 011 1v8a1 1 0 01-1 1H7l-4 3V5a1 1 0 011-1z"/></svg>
+        <span>Chat</span>
+        <span class="nav-badge" id="unread-badge" style="display:none">0</span>
+      </div>
+    </div>
+
+    <div id="sidebar-footer">
+      <div class="user-row">
+        <div class="user-av" id="user-av">?</div>
+        <div>
+          <div class="user-name" id="user-name">Loading...</div>
+          <div class="user-email" id="user-email"></div>
+        </div>
+      </div>
+      <div class="storage-label">
+        <span>Storage used</span>
+        <span id="storage-used-text">0 MB / 41 GB</span>
+      </div>
+      <div class="storage-bar"><div class="storage-fill" id="storage-fill" style="width:0%"></div></div>
+      <button class="btn btn-sm" style="width:100%;margin-top:10px;justify-content:center;" onclick="signOut()">Sign out</button>
+    </div>
+  </div>
+
+  <div id="main">
+    <div id="topbar">
+      <h2 id="page-title">Files & Folders</h2>
+      <div id="topbar-actions"></div>
+    </div>
+    <div id="content">
+
+      <!-- FILES -->
+      <div class="section active" id="sec-files">
+        <div class="toolbar">
+          <div class="breadcrumb">MyCloud / <span id="current-folder-name">My Drive</span></div>
+          <div class="gdrive-badge">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="#4285F4"><path d="M8 3L0 17h5l8-14zM16 3L8 17h16L16 3zM5 17l3 4h8l3-4H5z"/></svg>
+            Google Drive
+          </div>
+          <button class="btn btn-sm" onclick="loadDriveFiles()">↻ Refresh</button>
+        </div>
+        <div id="drive-status" class="loading-row" style="display:none">
+          <div class="spinner"></div> Loading from Google Drive...
+        </div>
+        <div class="file-grid" id="file-grid"></div>
+        <div id="files-empty" class="empty-state" style="display:none">
+          <div class="es-icon">📁</div>
+          <h3>No files yet</h3>
+          <p>Upload files from the button above or via Google Drive.</p>
+        </div>
+      </div>
+
+      <!-- PHOTOS -->
+      <div class="section" id="sec-photos">
+        <div class="upload-zone" id="upload-zone" onclick="document.getElementById('photo-file-inp').click()"
+          ondragover="event.preventDefault();this.classList.add('drag')"
+          ondragleave="this.classList.remove('drag')"
+          ondrop="handlePhotoDrop(event)">
+          <div class="uz-icon">☁️</div>
+          <div style="font-weight:500;margin-bottom:4px">Upload photos</div>
+          <div style="font-size:12px">Click or drag & drop — stored in Cloudinary (25 GB free)</div>
+        </div>
+        <input type="file" id="photo-file-inp" accept="image/*" multiple style="display:none" onchange="uploadPhotos(this.files)">
+        <div class="photo-grid" id="photo-grid"></div>
+        <div id="photos-empty" class="empty-state" style="display:none">
+          <div class="es-icon">🖼️</div>
+          <h3>No photos yet</h3>
+          <p>Upload your first photo above.</p>
+        </div>
+      </div>
+
+      <!-- CONTACTS -->
+      <div class="section" id="sec-contacts">
+        <div class="contacts-grid" id="contacts-grid"></div>
+        <div id="contacts-empty" class="empty-state" style="display:none">
+          <div class="es-icon">👥</div>
+          <h3>No contacts yet</h3>
+          <p>Add your first contact with the button above.</p>
+        </div>
+      </div>
+
+      <!-- NOTES -->
+      <div class="section" id="sec-notes">
+        <div class="notes-layout">
+          <div class="notes-sidebar">
+            <div class="notes-sidebar-head">
+              <button class="btn btn-sm btn-primary" style="width:100%;justify-content:center;" onclick="newNote()">+ New note</button>
+            </div>
+            <div id="notes-list"></div>
+          </div>
+          <div class="note-editor">
+            <input class="note-title-inp" id="note-title" placeholder="Note title..." oninput="debounceNote()">
+            <div class="note-status" id="note-status">Select or create a note</div>
+            <textarea class="note-body-inp" id="note-body" placeholder="Start writing..." oninput="debounceNote()"></textarea>
+          </div>
+        </div>
+      </div>
+
+      <!-- MONEY -->
+      <div class="section" id="sec-money">
+        <div class="money-summary">
+          <div class="money-card">
+            <div class="money-label">Total Income</div>
+            <div class="money-amount c-income" id="m-income">₹0</div>
+          </div>
+          <div class="money-card">
+            <div class="money-label">Total Expenses</div>
+            <div class="money-amount c-expense" id="m-expense">₹0</div>
+          </div>
+          <div class="money-card">
+            <div class="money-label">Balance</div>
+            <div class="money-amount c-balance" id="m-balance">₹0</div>
+          </div>
+        </div>
+        <div class="add-tx-form">
+          <input type="text" id="tx-desc" placeholder="Description (e.g. Salary)">
+          <input type="number" id="tx-amt" placeholder="Amount (₹)" min="0">
+          <input type="text" id="tx-cat" placeholder="Category">
+          <select id="tx-type">
+            <option value="income">+ Income</option>
+            <option value="expense">− Expense</option>
+          </select>
+          <button class="btn btn-primary" onclick="addTransaction()">Add</button>
+        </div>
+        <div class="tx-list" id="tx-list"></div>
+        <div id="money-empty" class="empty-state" style="display:none">
+          <div class="es-icon">💰</div>
+          <h3>No transactions yet</h3>
+          <p>Add your first income or expense above.</p>
+        </div>
+      </div>
+
+      <!-- GOALS -->
+      <div class="section" id="sec-goals">
+        <div class="goals-grid" id="goals-grid"></div>
+        <div id="goals-empty" class="empty-state" style="display:none">
+          <div class="es-icon">🎯</div>
+          <h3>No goals yet</h3>
+          <p>Add your first goal with the button above.</p>
+        </div>
+      </div>
+
+      <!-- CHAT -->
+      <div class="section" id="sec-chat">
+        <div class="chat-layout">
+          <div class="chat-contacts-panel" id="chat-contacts-panel">
+            <div style="padding:10px 14px;border-bottom:0.5px solid var(--border);display:flex;gap:6px;align-items:center;">
+              <span style="font-size:13px;font-weight:500;flex:1;">Messages</span>
+              <button class="btn btn-sm" onclick="openNewChatModal()" title="New chat">+</button>
+            </div>
+            <div id="chat-contacts-list"></div>
+          </div>
+          <div class="chat-main">
+            <div class="chat-header" id="chat-header">
+              <span style="color:var(--text3);font-size:13px;">Select a conversation</span>
+            </div>
+            <div class="chat-messages" id="chat-messages">
+              <div class="chat-empty">Select a contact to start chatting</div>
+            </div>
+            <div class="chat-bar">
+              <input class="chat-inp" id="chat-inp" placeholder="Message..." onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();sendMessage();}">
+              <button class="chat-send" onclick="sendMessage()">
+                <svg width="16" height="16" viewBox="0 0 20 20" fill="white"><path d="M2 10l16-8-8 16-2-6-6-2z"/></svg>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<!-- MODAL -->
+<div class="modal-overlay" id="modal-overlay">
+  <div class="modal" id="modal-body"></div>
+</div>
+
+<!-- TOAST -->
+<div id="toast"></div>
+
+<script>
+// ══════════════════════════════════════════════
+//  CONFIG — stored in localStorage
+// ══════════════════════════════════════════════
+const CFG_KEY = 'mycloud_config';
+let CFG = JSON.parse(localStorage.getItem(CFG_KEY) || '{}');
+
+function openConfig() {
+  document.getElementById('cfg-fb-apikey').value    = CFG.fb_apikey    || '';
+  document.getElementById('cfg-fb-authdomain').value= CFG.fb_authdomain|| '';
+  document.getElementById('cfg-fb-projectid').value = CFG.fb_projectid || '';
+  document.getElementById('cfg-fb-bucket').value    = CFG.fb_bucket    || '';
+  document.getElementById('cfg-fb-appid').value     = CFG.fb_appid     || '';
+  document.getElementById('cfg-gd-clientid').value  = CFG.gd_clientid  || '';
+  document.getElementById('cfg-gd-apikey').value    = CFG.gd_apikey    || '';
+  document.getElementById('cfg-cl-name').value      = CFG.cl_name      || '';
+  document.getElementById('cfg-cl-preset').value    = CFG.cl_preset    || '';
+  document.getElementById('config-screen').classList.add('open');
+}
+function closeConfig() {
+  document.getElementById('config-screen').classList.remove('open');
+}
+function saveConfig() {
+  CFG = {
+    fb_apikey:     document.getElementById('cfg-fb-apikey').value.trim(),
+    fb_authdomain: document.getElementById('cfg-fb-authdomain').value.trim(),
+    fb_projectid:  document.getElementById('cfg-fb-projectid').value.trim(),
+    fb_bucket:     document.getElementById('cfg-fb-bucket').value.trim(),
+    fb_appid:      document.getElementById('cfg-fb-appid').value.trim(),
+    gd_clientid:   document.getElementById('cfg-gd-clientid').value.trim(),
+    gd_apikey:     document.getElementById('cfg-gd-apikey').value.trim(),
+    cl_name:       document.getElementById('cfg-cl-name').value.trim(),
+    cl_preset:     document.getElementById('cfg-cl-preset').value.trim(),
+  };
+  localStorage.setItem(CFG_KEY, JSON.stringify(CFG));
+  closeConfig();
+  toast('Config saved! You can now sign in.');
+  initFirebase();
+}
+
+// ══════════════════════════════════════════════
+//  FIREBASE INIT
+// ══════════════════════════════════════════════
+let db, auth, storage, firebaseReady = false;
+
+function initFirebase() {
+  if (!CFG.fb_apikey || !CFG.fb_projectid) return;
+  try {
+    const app = firebase.apps.length
+      ? firebase.app()
+      : firebase.initializeApp({
+          apiKey:     CFG.fb_apikey,
+          authDomain: CFG.fb_authdomain,
+          projectId:  CFG.fb_projectid,
+          storageBucket: CFG.fb_bucket,
+          appId:      CFG.fb_appid,
+        });
+    db       = firebase.firestore();
+    auth     = firebase.auth();
+    storage  = firebase.storage();
+    firebaseReady = true;
+    auth.onAuthStateChanged(onAuthChange);
+  } catch(e) {
+    console.warn('Firebase init error:', e);
+  }
+}
+
+// ══════════════════════════════════════════════
+//  AUTH
+// ══════════════════════════════════════════════
+let currentUser = null;
+
+function signInWithGoogle() {
+  if (!firebaseReady) {
+    toast('Please configure API keys first!');
+    openConfig();
+    return;
+  }
+  const provider = new firebase.auth.GoogleAuthProvider();
+  provider.addScope('https://www.googleapis.com/auth/drive');
+  auth.signInWithPopup(provider)
+    .then(result => {
+      // Store Google access token for Drive API
+      const cred = result.credential;
+      if (cred) window._googleAccessToken = cred.accessToken;
+    })
+    .catch(err => toast('Sign in failed: ' + err.message));
+}
+
+function signOut() {
+  auth.signOut().then(() => {
+    currentUser = null;
+    document.getElementById('app').style.display = 'none';
+    document.getElementById('auth-screen').style.display = 'flex';
+    toast('Signed out');
+  });
+}
+
+function onAuthChange(user) {
+  if (user) {
+    currentUser = user;
+    document.getElementById('auth-screen').style.display = 'none';
+    document.getElementById('app').style.display = 'flex';
+    // Set user info
+    document.getElementById('user-name').textContent  = user.displayName || 'User';
+    document.getElementById('user-email').textContent = user.email || '';
+    const av = document.getElementById('user-av');
+    if (user.photoURL) {
+      av.innerHTML = `<img src="${user.photoURL}" style="width:32px;height:32px;border-radius:50%;object-fit:cover">`;
+    } else {
+      av.textContent = (user.displayName || 'U')[0].toUpperCase();
+    }
+    loadAllData();
+  } else {
+    currentUser = null;
+  }
+}
+
+function uid() { return currentUser ? currentUser.uid : 'demo'; }
+
+// ══════════════════════════════════════════════
+//  LOAD ALL DATA
+// ══════════════════════════════════════════════
+function loadAllData() {
+  loadDriveFiles();
+  loadPhotos();
+  loadContacts();
+  loadNotes();
+  loadTransactions();
+  loadGoals();
+  listenChat();
+}
+
+// ══════════════════════════════════════════════
+//  TOAST
+// ══════════════════════════════════════════════
+let toastTimer;
+function toast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 3000);
+}
+
+// ══════════════════════════════════════════════
+//  NAVIGATION
+// ══════════════════════════════════════════════
+const tabTitles = {
+  files:'Files & Folders', photos:'Photos', contacts:'Contacts',
+  notes:'Notes', money:'Money Tracker', goals:'Goals', chat:'Chat'
+};
+
+function switchTab(tab, el) {
+  document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+  document.getElementById('sec-' + tab).classList.add('active');
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  if (el) el.classList.add('active');
+  document.getElementById('page-title').textContent = tabTitles[tab];
+  renderTopbarActions(tab);
+}
+
+function renderTopbarActions(tab) {
+  const el = document.getElementById('topbar-actions');
+  const actions = {
+    files:    `<button class="btn btn-primary btn-sm" onclick="openAddFileModal()">+ Upload / New</button>`,
+    photos:   `<button class="btn btn-primary btn-sm" onclick="document.getElementById('photo-file-inp').click()">+ Upload Photo</button>`,
+    contacts: `<button class="btn btn-primary btn-sm" onclick="openAddContactModal()">+ Add Contact</button>`,
+    notes:    `<button class="btn btn-primary btn-sm" onclick="newNote()">+ New Note</button>`,
+    money:    '',
+    goals:    `<button class="btn btn-primary btn-sm" onclick="openAddGoalModal()">+ Add Goal</button>`,
+    chat:     `<button class="btn btn-primary btn-sm" onclick="openNewChatModal()">+ New Chat</button>`,
+  };
+  el.innerHTML = actions[tab] || '';
+}
+renderTopbarActions('files');
+
+// ══════════════════════════════════════════════
+//  MODAL HELPERS
+// ══════════════════════════════════════════════
+function openModal(html) {
+  document.getElementById('modal-body').innerHTML = html;
+  document.getElementById('modal-overlay').classList.add('open');
+}
+function closeModal() {
+  document.getElementById('modal-overlay').classList.remove('open');
+}
+
+// ══════════════════════════════════════════════
+//  GOOGLE DRIVE — FILES
+// ══════════════════════════════════════════════
+let driveFiles = [];
+
+function loadDriveFiles() {
+  if (!window._googleAccessToken) {
+    // Show demo files if not connected to Drive
+    driveFiles = [
+      { id:'1', name:'Documents', mimeType:'application/vnd.google-apps.folder', modifiedTime: new Date().toISOString() },
+      { id:'2', name:'Resume.pdf', mimeType:'application/pdf', size: 327680, modifiedTime: new Date().toISOString() },
+      { id:'3', name:'Budget.xlsx', mimeType:'application/vnd.ms-excel', size: 49152, modifiedTime: new Date().toISOString() },
+      { id:'4', name:'Photos', mimeType:'application/vnd.google-apps.folder', modifiedTime: new Date().toISOString() },
+    ];
+    renderDriveFiles();
+    return;
+  }
+  document.getElementById('drive-status').style.display = 'flex';
+  fetch('https://www.googleapis.com/drive/v3/files?pageSize=50&fields=files(id,name,mimeType,size,modifiedTime,webViewLink,iconLink)', {
+    headers: { Authorization: 'Bearer ' + window._googleAccessToken }
+  })
+  .then(r => r.json())
+  .then(data => {
+    driveFiles = data.files || [];
+    document.getElementById('drive-status').style.display = 'none';
+    renderDriveFiles();
+  })
+  .catch(e => {
+    document.getElementById('drive-status').style.display = 'none';
+    toast('Drive API error: ' + e.message);
+  });
+}
+
+function renderDriveFiles() {
+  const grid = document.getElementById('file-grid');
+  const empty = document.getElementById('files-empty');
+  if (!driveFiles.length) { grid.innerHTML = ''; empty.style.display = 'block'; return; }
+  empty.style.display = 'none';
+  grid.innerHTML = driveFiles.map(f => {
+    const isFolder = f.mimeType === 'application/vnd.google-apps.folder';
+    const icon = getFileIcon(f.mimeType, f.name);
+    const size = f.size ? formatSize(f.size) : '';
+    const date = f.modifiedTime ? new Date(f.modifiedTime).toLocaleDateString('en-IN', {day:'2-digit',month:'short'}) : '';
+    return `<div class="file-item" title="${f.name}">
+      <div class="file-actions">
+        ${f.webViewLink ? `<button class="file-act-btn" onclick="openLink('${f.webViewLink}')" title="Open">↗</button>` : ''}
+        <button class="file-act-btn" onclick="deleteDriveFile('${f.id}','${f.name.replace(/'/g,"\\'")}')" title="Delete">✕</button>
+      </div>
+      <span class="file-icon">${icon}</span>
+      <div class="file-name">${f.name}</div>
+      <div class="file-meta">${size}${size&&date?' · ':''}${date}</div>
+    </div>`;
+  }).join('');
+}
+
+function getFileIcon(mime, name) {
+  if (mime === 'application/vnd.google-apps.folder') return '📁';
+  if (mime === 'application/pdf') return '📄';
+  if (mime.includes('spreadsheet') || mime.includes('excel') || name.endsWith('.xlsx')) return '📊';
+  if (mime.includes('presentation') || mime.includes('powerpoint') || name.endsWith('.pptx')) return '📑';
+  if (mime.includes('document') || mime.includes('word') || name.endsWith('.docx')) return '📝';
+  if (mime.includes('image')) return '🖼️';
+  if (mime.includes('video')) return '🎬';
+  if (mime.includes('audio')) return '🎵';
+  if (mime.includes('zip') || mime.includes('rar')) return '📦';
+  return '📄';
+}
+
+function formatSize(bytes) {
+  if (!bytes) return '';
+  if (bytes < 1024) return bytes + ' B';
+  if (bytes < 1048576) return Math.round(bytes/1024) + ' KB';
+  return (bytes/1048576).toFixed(1) + ' MB';
+}
+
+function openAddFileModal() {
+  openModal(`
+    <h3>Upload or create file</h3>
+    <div class="modal-field"><label>File name</label><input id="m-fname" placeholder="e.g. Notes.txt"></div>
+    <div class="modal-field">
+      <label>Type</label>
+      <select id="m-ftype">
+        <option value="folder">Folder</option>
+        <option value="doc">Google Doc</option>
+        <option value="sheet">Google Sheet</option>
+        <option value="file">Generic file</option>
+      </select>
+    </div>
+    <p style="font-size:12px;color:var(--text3);margin-top:6px;">For actual uploads, use Google Drive directly at <a href="https://drive.google.com" target="_blank" style="color:var(--accent)">drive.google.com</a></p>
+    <div class="modal-actions">
+      <button class="btn" onclick="closeModal()">Cancel</button>
+      <button class="btn btn-primary" onclick="createDriveFile()">Create</button>
+    </div>`);
+}
+
+function createDriveFile() {
+  const name = document.getElementById('m-fname').value.trim();
+  const type = document.getElementById('m-ftype').value;
+  if (!name) return;
+  const mimeMap = {
+    folder: 'application/vnd.google-apps.folder',
+    doc:    'application/vnd.google-apps.document',
+    sheet:  'application/vnd.google-apps.spreadsheet',
+    file:   'application/octet-stream',
+  };
+  const icon = type === 'folder' ? '📁' : type === 'doc' ? '📝' : type === 'sheet' ? '📊' : '📄';
+  driveFiles.unshift({ id: Date.now().toString(), name, mimeType: mimeMap[type], modifiedTime: new Date().toISOString() });
+  renderDriveFiles();
+  closeModal();
+  toast(`"${name}" created`);
+
+  // If Drive connected, create via API
+  if (window._googleAccessToken) {
+    fetch('https://www.googleapis.com/drive/v3/files', {
+      method: 'POST',
+      headers: { Authorization:'Bearer '+window._googleAccessToken, 'Content-Type':'application/json' },
+      body: JSON.stringify({ name, mimeType: mimeMap[type] })
+    }).then(r => r.json()).then(f => {
+      driveFiles[0].id = f.id;
+    }).catch(e => toast('Drive API error'));
+  }
+}
+
+function deleteDriveFile(id, name) {
+  if (!confirm(`Delete "${name}"?`)) return;
+  driveFiles = driveFiles.filter(f => f.id !== id);
+  renderDriveFiles();
+  toast(`"${name}" deleted`);
+  if (window._googleAccessToken) {
+    fetch(`https://www.googleapis.com/drive/v3/files/${id}`, {
+      method: 'DELETE',
+      headers: { Authorization: 'Bearer ' + window._googleAccessToken }
+    }).catch(() => {});
+  }
+}
+
+function openLink(url) { window.open(url, '_blank'); }
+
+// ══════════════════════════════════════════════
+//  CLOUDINARY — PHOTOS
+// ══════════════════════════════════════════════
+let photos = [];
+
+function loadPhotos() {
+  if (!firebaseReady || !currentUser) { renderPhotos(); return; }
+  db.collection('users').doc(uid()).collection('photos').orderBy('createdAt','desc').onSnapshot(snap => {
+    photos = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    renderPhotos();
+  });
+}
+
+function renderPhotos() {
+  const grid = document.getElementById('photo-grid');
+  const empty = document.getElementById('photos-empty');
+  if (!photos.length) { grid.innerHTML = ''; empty.style.display = 'block'; return; }
+  empty.style.display = 'none';
+  grid.innerHTML = photos.map(p => `
+    <div class="photo-item" title="${p.name||'Photo'}">
+      ${p.url
+        ? `<img src="${p.url}" alt="${p.name||'photo'}" loading="lazy">`
+        : `<div class="photo-placeholder">${p.emoji||'🖼️'}</div>`}
+    </div>`).join('');
+}
+
+function handlePhotoDrop(e) {
+  e.preventDefault();
+  document.getElementById('upload-zone').classList.remove('drag');
+  uploadPhotos(e.dataTransfer.files);
+}
+
+function uploadPhotos(files) {
+  if (!files || !files.length) return;
+  Array.from(files).forEach(file => uploadSinglePhoto(file));
+}
+
+async function uploadSinglePhoto(file) {
+  toast('Uploading ' + file.name + '...');
+  let url = null;
+
+  // Try Cloudinary if configured
+  if (CFG.cl_name && CFG.cl_preset) {
+    try {
+      const fd = new FormData();
+      fd.append('file', file);
+      fd.append('upload_preset', CFG.cl_preset);
+      const res = await fetch(`https://api.cloudinary.com/v1_1/${CFG.cl_name}/image/upload`, { method:'POST', body: fd });
+      const data = await res.json();
+      if (data.secure_url) url = data.secure_url;
+    } catch(e) { console.warn('Cloudinary upload failed', e); }
+  }
+
+  // Fallback: FileReader for local preview
+  if (!url) {
+    url = await new Promise(res => {
+      const reader = new FileReader();
+      reader.onload = e => res(e.target.result);
+      reader.readAsDataURL(file);
+    });
+  }
+
+  const photo = { name: file.name, url, createdAt: new Date() };
+
+  if (firebaseReady && currentUser) {
+    db.collection('users').doc(uid()).collection('photos').add(photo);
+  } else {
+    photos.unshift({ id: Date.now().toString(), ...photo });
+    renderPhotos();
+  }
+  toast(file.name + ' uploaded!');
+}
+
+// ══════════════════════════════════════════════
+//  CONTACTS — Firebase
+// ══════════════════════════════════════════════
+let contacts = [];
+const AVATAR_COLORS = [
+  ['#9FE1CB','#085041'],['#B5D4F4','#0C447C'],['#F4C0D1','#72243E'],
+  ['#FAC775','#633806'],['#CECBF6','#3C3489'],['#C0DD97','#27500A']
+];
+
+function loadContacts() {
+  if (!firebaseReady || !currentUser) {
+    contacts = [
+      { id:'1', name:'Priya Sharma', role:'Product Manager', email:'priya@email.com', phone:'+91 98765 43210' },
+      { id:'2', name:'Arjun Mehta', role:'Developer', email:'arjun@email.com', phone:'+91 87654 32109' },
+    ];
+    renderContacts();
+    return;
+  }
+  db.collection('users').doc(uid()).collection('contacts').orderBy('name').onSnapshot(snap => {
+    contacts = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    renderContacts();
+  });
+}
+
+function renderContacts() {
+  const grid = document.getElementById('contacts-grid');
+  const empty = document.getElementById('contacts-empty');
+  if (!contacts.length) { grid.innerHTML = ''; empty.style.display = 'block'; return; }
+  empty.style.display = 'none';
+  grid.innerHTML = contacts.map((c, i) => {
+    const [bg, tc] = AVATAR_COLORS[i % AVATAR_COLORS.length];
+    const initials = c.name.split(' ').map(x => x[0]).join('').substring(0, 2).toUpperCase();
+    return `<div class="contact-card">
+      <div class="contact-top">
+        <div class="contact-av" style="background:${bg};color:${tc}">${initials}</div>
+        <div>
+          <div class="contact-name">${c.name}</div>
+          <div class="contact-role">${c.role || ''}</div>
+        </div>
+      </div>
+      ${c.email ? `<div class="contact-detail">✉ ${c.email}</div>` : ''}
+      ${c.phone ? `<div class="contact-detail">📱 ${c.phone}</div>` : ''}
+      <div style="display:flex;gap:6px;margin-top:4px">
+        <button class="btn btn-sm" onclick="editContact('${c.id}')">Edit</button>
+        <button class="btn btn-sm btn-danger" onclick="deleteContact('${c.id}','${c.name.replace(/'/g,"\\'")}')">Delete</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function openAddContactModal(prefill) {
+  openModal(`
+    <h3>${prefill ? 'Edit' : 'Add'} Contact</h3>
+    <div class="modal-field"><label>Full name *</label><input id="c-name" value="${prefill?.name||''}" placeholder="Priya Sharma"></div>
+    <div class="modal-field"><label>Role / Title</label><input id="c-role" value="${prefill?.role||''}" placeholder="Software Engineer"></div>
+    <div class="modal-field"><label>Email</label><input id="c-email" value="${prefill?.email||''}" type="email" placeholder="name@example.com"></div>
+    <div class="modal-field"><label>Phone</label><input id="c-phone" value="${prefill?.phone||''}" placeholder="+91 98765 43210"></div>
+    <div class="modal-field"><label>Company</label><input id="c-company" value="${prefill?.company||''}" placeholder="Acme Corp"></div>
+    <div class="modal-actions">
+      <button class="btn" onclick="closeModal()">Cancel</button>
+      <button class="btn btn-primary" onclick="saveContact('${prefill?.id||''}')">Save</button>
+    </div>`);
+}
+
+function editContact(id) {
+  const c = contacts.find(x => x.id === id);
+  if (c) openAddContactModal(c);
+}
+
+function saveContact(existingId) {
+  const name = document.getElementById('c-name').value.trim();
+  if (!name) { toast('Name is required'); return; }
+  const data = {
+    name, role: document.getElementById('c-role').value.trim(),
+    email: document.getElementById('c-email').value.trim(),
+    phone: document.getElementById('c-phone').value.trim(),
+    company: document.getElementById('c-company').value.trim(),
+    updatedAt: new Date(),
+  };
+  closeModal();
+  if (firebaseReady && currentUser) {
+    if (existingId) {
+      db.collection('users').doc(uid()).collection('contacts').doc(existingId).update(data);
+    } else {
+      db.collection('users').doc(uid()).collection('contacts').add({ ...data, createdAt: new Date() });
+    }
+  } else {
+    if (existingId) {
+      const i = contacts.findIndex(x => x.id === existingId);
+      if (i > -1) contacts[i] = { ...contacts[i], ...data };
+    } else {
+      contacts.push({ id: Date.now().toString(), ...data });
+    }
+    renderContacts();
+  }
+  toast('Contact saved');
+}
+
+function deleteContact(id, name) {
+  if (!confirm(`Delete "${name}"?`)) return;
+  if (firebaseReady && currentUser) {
+    db.collection('users').doc(uid()).collection('contacts').doc(id).delete();
+  } else {
+    contacts = contacts.filter(c => c.id !== id);
+    renderContacts();
+  }
+  toast('Contact deleted');
+}
+
+// ══════════════════════════════════════════════
+//  NOTES — Firebase
+// ══════════════════════════════════════════════
+let notes = [], activeNoteId = null, noteDebounce = null;
+
+function loadNotes() {
+  if (!firebaseReady || !currentUser) {
+    notes = [
+      { id:'1', title:'Welcome to MyCloud', body:'Your notes are stored in Firebase.\nEdit this note or create a new one!', updatedAt: new Date() },
+    ];
+    renderNotes();
+    return;
+  }
+  db.collection('users').doc(uid()).collection('notes').orderBy('updatedAt','desc').onSnapshot(snap => {
+    notes = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    renderNotes();
+  });
+}
+
+function renderNotes() {
+  const list = document.getElementById('notes-list');
+  list.innerHTML = notes.map(n => `
+    <div class="note-item ${n.id === activeNoteId ? 'active' : ''}" onclick="selectNote('${n.id}')">
+      <div class="note-item-title">${n.title || 'Untitled'}</div>
+      <div class="note-item-date">${n.updatedAt ? new Date(n.updatedAt.seconds ? n.updatedAt.seconds*1000 : n.updatedAt).toLocaleDateString('en-IN') : ''}</div>
+      <div class="note-item-prev">${(n.body||'').substring(0,60)}</div>
+    </div>`).join('');
+}
+
+function selectNote(id) {
+  activeNoteId = id;
+  const note = notes.find(n => n.id === id);
+  if (!note) return;
+  document.getElementById('note-title').value = note.title || '';
+  document.getElementById('note-body').value   = note.body  || '';
+  document.getElementById('note-status').textContent = 'Saved';
+  renderNotes();
+}
+
+function newNote() {
+  const data = { title:'Untitled note', body:'', createdAt: new Date(), updatedAt: new Date() };
+  if (firebaseReady && currentUser) {
+    db.collection('users').doc(uid()).collection('notes').add(data).then(ref => {
+      activeNoteId = ref.id;
+      document.getElementById('note-title').value = '';
+      document.getElementById('note-body').value   = '';
+      document.getElementById('note-status').textContent = 'New note';
+    });
+  } else {
+    const id = Date.now().toString();
+    notes.unshift({ id, ...data });
+    activeNoteId = id;
+    document.getElementById('note-title').value = '';
+    document.getElementById('note-body').value   = '';
+    renderNotes();
+  }
+}
+
+function debounceNote() {
+  document.getElementById('note-status').textContent = 'Saving...';
+  clearTimeout(noteDebounce);
+  noteDebounce = setTimeout(saveNote, 1000);
+}
+
+function saveNote() {
+  if (!activeNoteId) return;
+  const title = document.getElementById('note-title').value;
+  const body  = document.getElementById('note-body').value;
+  const data  = { title, body, updatedAt: new Date() };
+  if (firebaseReady && currentUser) {
+    db.collection('users').doc(uid()).collection('notes').doc(activeNoteId).update(data)
+      .then(() => document.getElementById('note-status').textContent = 'Saved ✓')
+      .catch(() => document.getElementById('note-status').textContent = 'Save failed');
+  } else {
+    const n = notes.find(x => x.id === activeNoteId);
+    if (n) { n.title = title; n.body = body; }
+    renderNotes();
+    document.getElementById('note-status').textContent = 'Saved ✓';
+  }
+}
+
+// ══════════════════════════════════════════════
+//  MONEY TRACKER — Firebase
+// ══════════════════════════════════════════════
+let transactions = [];
+
+function loadTransactions() {
+  if (!firebaseReady || !currentUser) {
+    transactions = [
+      { id:'1', desc:'Salary', amt:85000, type:'income', cat:'Income', date: new Date() },
+      { id:'2', desc:'Rent', amt:18000, type:'expense', cat:'Housing', date: new Date() },
+      { id:'3', desc:'Groceries', amt:3200, type:'expense', cat:'Food', date: new Date() },
+    ];
+    renderTransactions();
+    return;
+  }
+  db.collection('users').doc(uid()).collection('transactions').orderBy('date','desc').onSnapshot(snap => {
+    transactions = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    renderTransactions();
+  });
+}
+
+function renderTransactions() {
+  const income  = transactions.filter(t => t.type === 'income').reduce((a,t) => a + t.amt, 0);
+  const expense = transactions.filter(t => t.type === 'expense').reduce((a,t) => a + t.amt, 0);
+  document.getElementById('m-income').textContent  = '₹' + income.toLocaleString('en-IN');
+  document.getElementById('m-expense').textContent = '₹' + expense.toLocaleString('en-IN');
+  const bal = income - expense;
+  document.getElementById('m-balance').textContent = (bal < 0 ? '-₹' : '₹') + Math.abs(bal).toLocaleString('en-IN');
+
+  const list  = document.getElementById('tx-list');
+  const empty = document.getElementById('money-empty');
+  if (!transactions.length) { list.innerHTML = ''; empty.style.display = 'block'; return; }
+  empty.style.display = 'none';
+  list.innerHTML = transactions.map(t => {
+    const color = t.type === 'income' ? '#3B6D11' : '#A32D2D';
+    const date  = t.date ? new Date(t.date.seconds ? t.date.seconds*1000 : t.date).toLocaleDateString('en-IN',{day:'2-digit',month:'short'}) : '';
+    return `<div class="tx-item">
+      <div class="tx-dot" style="background:${color}"></div>
+      <div class="tx-info">
+        <div class="tx-desc">${t.desc}</div>
+        <div class="tx-cat">${t.cat || ''}${date ? ' · '+date : ''}</div>
+      </div>
+      <div class="tx-amt" style="color:${color}">${t.type==='income'?'+':'-'}₹${t.amt.toLocaleString('en-IN')}</div>
+      <button class="btn btn-sm btn-danger" onclick="deleteTransaction('${t.id}')">✕</button>
+    </div>`;
+  }).join('');
+}
+
+function addTransaction() {
+  const desc = document.getElementById('tx-desc').value.trim();
+  const amt  = parseFloat(document.getElementById('tx-amt').value);
+  const cat  = document.getElementById('tx-cat').value.trim() || 'General';
+  const type = document.getElementById('tx-type').value;
+  if (!desc || !amt || amt <= 0) { toast('Enter a description and amount'); return; }
+  const data = { desc, amt, cat, type, date: new Date() };
+  document.getElementById('tx-desc').value = '';
+  document.getElementById('tx-amt').value  = '';
+  document.getElementById('tx-cat').value  = '';
+  if (firebaseReady && currentUser) {
+    db.collection('users').doc(uid()).collection('transactions').add(data);
+  } else {
+    transactions.unshift({ id: Date.now().toString(), ...data });
+    renderTransactions();
+  }
+  toast('Transaction added');
+}
+
+function deleteTransaction(id) {
+  if (firebaseReady && currentUser) {
+    db.collection('users').doc(uid()).collection('transactions').doc(id).delete();
+  } else {
+    transactions = transactions.filter(t => t.id !== id);
+    renderTransactions();
+  }
+}
+
+// ══════════════════════════════════════════════
+//  GOALS — Firebase
+// ══════════════════════════════════════════════
+let goals = [];
+const GOAL_COLORS = ['#3B6D11','#185FA5','#534AB7','#993C1D','#993556','#854F0B'];
+
+function loadGoals() {
+  if (!firebaseReady || !currentUser) {
+    goals = [
+      { id:'1', emoji:'🏋️', title:'Exercise 30 days', current:18, target:30 },
+      { id:'2', emoji:'💰', title:'Save ₹1,00,000', current:65000, target:100000 },
+      { id:'3', emoji:'📚', title:'Read 12 books', current:7, target:12 },
+    ];
+    renderGoals();
+    return;
+  }
+  db.collection('users').doc(uid()).collection('goals').onSnapshot(snap => {
+    goals = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    renderGoals();
+  });
+}
+
+function renderGoals() {
+  const grid  = document.getElementById('goals-grid');
+  const empty = document.getElementById('goals-empty');
+  if (!goals.length) { grid.innerHTML = ''; empty.style.display = 'block'; return; }
+  empty.style.display = 'none';
+  grid.innerHTML = goals.map((g, i) => {
+    const color = GOAL_COLORS[i % GOAL_COLORS.length];
+    const pct   = Math.min(100, Math.round((g.current / g.target) * 100));
+    return `<div class="goal-card">
+      <div class="goal-header">
+        <span class="goal-emoji">${g.emoji}</span>
+        <div>
+          <div class="goal-title">${g.title}</div>
+          <div class="goal-sub">${g.current.toLocaleString('en-IN')} / ${g.target.toLocaleString('en-IN')}</div>
+        </div>
+        <span class="goal-pct" style="color:${color}">${pct}%</span>
+      </div>
+      <div class="prog-bar"><div class="prog-fill" style="width:${pct}%;background:${color}"></div></div>
+      <div class="goal-update">
+        <input type="number" id="gupd-${g.id}" placeholder="Update progress" min="0" max="${g.target}">
+        <button class="btn btn-sm" onclick="updateGoalProgress('${g.id}')">Update</button>
+        <button class="btn btn-sm btn-danger" onclick="deleteGoal('${g.id}')">✕</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function openAddGoalModal() {
+  openModal(`
+    <h3>New Goal</h3>
+    <div class="modal-field"><label>Goal title *</label><input id="g-title" placeholder="e.g. Save ₹50,000"></div>
+    <div class="modal-field"><label>Emoji</label><input id="g-emoji" placeholder="🎯" maxlength="4" value="🎯"></div>
+    <div class="modal-field"><label>Target *</label><input id="g-target" type="number" placeholder="100" min="1"></div>
+    <div class="modal-field"><label>Current progress</label><input id="g-current" type="number" placeholder="0" min="0" value="0"></div>
+    <div class="modal-actions">
+      <button class="btn" onclick="closeModal()">Cancel</button>
+      <button class="btn btn-primary" onclick="saveGoal()">Add Goal</button>
+    </div>`);
+}
+
+function saveGoal() {
+  const title   = document.getElementById('g-title').value.trim();
+  const target  = parseFloat(document.getElementById('g-target').value);
+  if (!title || !target) { toast('Title and target are required'); return; }
+  const data = {
+    title, emoji: document.getElementById('g-emoji').value || '🎯',
+    target, current: parseFloat(document.getElementById('g-current').value) || 0,
+    createdAt: new Date()
+  };
+  closeModal();
+  if (firebaseReady && currentUser) {
+    db.collection('users').doc(uid()).collection('goals').add(data);
+  } else {
+    goals.push({ id: Date.now().toString(), ...data });
+    renderGoals();
+  }
+  toast('Goal added!');
+}
+
+function updateGoalProgress(id) {
+  const val = parseFloat(document.getElementById('gupd-' + id)?.value);
+  if (isNaN(val)) return;
+  if (firebaseReady && currentUser) {
+    db.collection('users').doc(uid()).collection('goals').doc(id).update({ current: val });
+  } else {
+    const g = goals.find(x => x.id === id);
+    if (g) g.current = val;
+    renderGoals();
+  }
+  toast('Goal updated!');
+}
+
+function deleteGoal(id) {
+  if (firebaseReady && currentUser) {
+    db.collection('users').doc(uid()).collection('goals').doc(id).delete();
+  } else {
+    goals = goals.filter(g => g.id !== id);
+    renderGoals();
+  }
+}
+
+// ══════════════════════════════════════════════
+//  CHAT — Firebase Realtime
+// ══════════════════════════════════════════════
+let chatContacts = [], activeChatId = null, chatUnsub = null;
+
+function listenChat() {
+  if (!firebaseReady || !currentUser) {
+    chatContacts = [
+      { id:'priya@email.com', name:'Priya Sharma', color:'#9FE1CB', tc:'#085041', initials:'PS' },
+    ];
+    renderChatContacts();
+    return;
+  }
+  db.collection('users').doc(uid()).collection('chatContacts').onSnapshot(snap => {
+    chatContacts = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    renderChatContacts();
+  });
+}
+
+function renderChatContacts() {
+  const list = document.getElementById('chat-contacts-list');
+  list.innerHTML = chatContacts.map(c => `
+    <div class="chat-contact ${c.id === activeChatId ? 'active' : ''}" onclick="selectChat('${c.id}','${c.name.replace(/'/g,"\\'")}','${c.initials||c.name[0]}','${c.color||'#B5D4F4'}','${c.tc||'#0C447C'}')">
+      <div class="chat-av" style="background:${c.color||'#B5D4F4'};color:${c.tc||'#0C447C'}">${c.initials||c.name[0]}</div>
+      <div style="overflow:hidden">
+        <div class="chat-cname">${c.name}</div>
+        <div class="chat-clast">${c.lastMsg||''}</div>
+      </div>
+    </div>`).join('');
+}
+
+function selectChat(id, name, initials, color, tc) {
+  activeChatId = id;
+  renderChatContacts();
+  document.getElementById('chat-header').innerHTML = `
+    <div class="chat-av" style="background:${color};color:${tc}">${initials}</div>
+    <div>
+      <div style="font-size:14px;font-weight:500">${name}</div>
+      <div style="font-size:11px;color:#3B6D11">● Online</div>
+    </div>`;
+  loadMessages(id);
+}
+
+function loadMessages(contactId) {
+  if (chatUnsub) chatUnsub();
+  const msgs = document.getElementById('chat-messages');
+  msgs.innerHTML = '<div class="chat-empty"><div class="spinner"></div></div>';
+
+  if (!firebaseReady || !currentUser) {
+    msgs.innerHTML = `
+      <div class="msg them"><div class="msg-bubble">Hey! How are you?</div><div class="msg-time">10:30 AM</div></div>
+      <div class="msg me"><div class="msg-bubble">Great! Just set up MyCloud 🚀</div><div class="msg-time">10:31 AM</div></div>`;
+    return;
+  }
+
+  const chatId = [uid(), contactId].sort().join('_');
+  chatUnsub = db.collection('chats').doc(chatId).collection('messages')
+    .orderBy('timestamp').limitToLast(50)
+    .onSnapshot(snap => {
+      msgs.innerHTML = snap.docs.map(d => {
+        const m = d.data();
+        const isMe = m.senderId === uid();
+        const time = m.timestamp ? new Date(m.timestamp.seconds*1000).toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'}) : '';
+        return `<div class="msg ${isMe?'me':'them'}">
+          <div class="msg-bubble">${m.text}</div>
+          <div class="msg-time">${time}</div>
+        </div>`;
+      }).join('');
+      if (!snap.docs.length) msgs.innerHTML = '<div class="chat-empty">No messages yet. Say hello!</div>';
+      msgs.scrollTop = msgs.scrollHeight;
+    });
+}
+
+function sendMessage() {
+  const inp  = document.getElementById('chat-inp');
+  const text = inp.value.trim();
+  if (!text || !activeChatId) return;
+  inp.value = '';
+
+  if (!firebaseReady || !currentUser) {
+    const msgs = document.getElementById('chat-messages');
+    const time = new Date().toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'});
+    msgs.innerHTML += `<div class="msg me"><div class="msg-bubble">${text}</div><div class="msg-time">${time}</div></div>`;
+    msgs.scrollTop = msgs.scrollHeight;
+    return;
+  }
+
+  const chatId = [uid(), activeChatId].sort().join('_');
+  db.collection('chats').doc(chatId).collection('messages').add({
+    text, senderId: uid(), senderName: currentUser.displayName,
+    timestamp: firebase.firestore.FieldValue.serverTimestamp()
+  });
+  // Update lastMsg
+  db.collection('users').doc(uid()).collection('chatContacts').doc(activeChatId).update({ lastMsg: text }).catch(() => {});
+}
+
+function openNewChatModal() {
+  openModal(`
+    <h3>Start new chat</h3>
+    <p style="font-size:13px;color:var(--text2);margin-bottom:14px;">Enter the email of someone who also uses MyCloud.</p>
+    <div class="modal-field"><label>Their name</label><input id="nc-name" placeholder="Priya Sharma"></div>
+    <div class="modal-field"><label>Their email (used as their ID)</label><input id="nc-email" type="email" placeholder="priya@example.com"></div>
+    <div class="modal-actions">
+      <button class="btn" onclick="closeModal()">Cancel</button>
+      <button class="btn btn-primary" onclick="addChatContact()">Start Chat</button>
+    </div>`);
+}
+
+function addChatContact() {
+  const name  = document.getElementById('nc-name').value.trim();
+  const email = document.getElementById('nc-email').value.trim().toLowerCase();
+  if (!name || !email) { toast('Name and email required'); return; }
+  const colors = [['#9FE1CB','#085041'],['#B5D4F4','#0C447C'],['#F4C0D1','#72243E'],['#FAC775','#633806']];
+  const [color, tc] = colors[chatContacts.length % colors.length];
+  const initials = name.split(' ').map(x=>x[0]).join('').substring(0,2).toUpperCase();
+  const data = { name, color, tc, initials, lastMsg: '', createdAt: new Date() };
+  closeModal();
+  if (firebaseReady && currentUser) {
+    db.collection('users').doc(uid()).collection('chatContacts').doc(email).set(data);
+  } else {
+    chatContacts.push({ id: email, ...data });
+    renderChatContacts();
+  }
+  toast(`Chat with ${name} added!`);
+}
+
+// ══════════════════════════════════════════════
+//  INIT
+// ══════════════════════════════════════════════
+initFirebase();
+if (!CFG.fb_apikey) {
+  // Demo mode — show app without auth
+  document.getElementById('auth-screen').style.display = 'flex';
+}
+</script>
+</body>
+</html>
